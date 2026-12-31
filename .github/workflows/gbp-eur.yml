@@ -1,0 +1,35 @@
+name: GBP to EUR alert
+
+on:
+  schedule:
+    - cron: "17 7-19/3 * * 1-5"   # every 3h, Mon-Fri (UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: write   # to save history.csv
+
+concurrency:
+  group: gbp-eur
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check rates and notify
+        run: python check_rate.py
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          WISE_API_TOKEN: ${{ secrets.WISE_API_TOKEN }}
+          SEND_AMOUNT: ${{ vars.SEND_AMOUNT || '1000' }}
+          TARGET_RATE: ${{ vars.TARGET_RATE }}
+          FORCE_NOTIFY: ${{ github.event_name == 'workflow_dispatch' }}
+      - name: Save history
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add history.csv
+          git diff --cached --quiet || (git commit -m "Update rate history" && git push)
